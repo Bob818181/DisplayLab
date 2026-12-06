@@ -49,6 +49,7 @@ enum PresetStatus {
     case available
     case notOffered
     case needsVirtualDisplay
+    case virtualDisplay
     case unknown
 
     var label: String {
@@ -56,6 +57,7 @@ enum PresetStatus {
         case .available: return "Offerta da macOS"
         case .notOffered: return "Non offerta da macOS"
         case .needsVirtualDisplay: return "Richiede API privata"
+        case .virtualDisplay: return "Possibile con display virtuale"
         case .unknown: return "Non determinabile"
         }
     }
@@ -65,6 +67,7 @@ enum PresetStatus {
         case .available: return "checkmark.circle.fill"
         case .notOffered: return "xmark.circle.fill"
         case .needsVirtualDisplay: return "exclamationmark.triangle.fill"
+        case .virtualDisplay: return "flask.fill"
         case .unknown: return "questionmark.circle.fill"
         }
     }
@@ -75,6 +78,8 @@ struct PresetEvaluation: Identifiable {
     let status: PresetStatus
     let mode: DisplayModeInfo?
     let note: String
+    /// For presets obtained through a virtual display: the planned pipeline.
+    var plannedPipeline: RenderPipeline? = nil
 
     var id: String { preset.id }
 }
@@ -135,13 +140,23 @@ enum RetinaLab {
                 return PresetEvaluation(preset: preset, status: .available, mode: m,
                                         note: "Fattibile con API pubbliche. Densità reale: \(ratio) pixel fisici per punto (un vero pannello 5K ne avrebbe 2).")
             }
-            if let n = d.native, n.width < 3840 {
-                return PresetEvaluation(preset: preset, status: .needsVirtualDisplay, mode: nil,
-                                        note: "Su un pannello \(n) macOS non la offre: servirebbe un display virtuale (API privata).")
-            }
-            if let preferred = d.edidPreferred {
-                return PresetEvaluation(preset: preset, status: .needsVirtualDisplay, mode: nil,
-                                        note: "Il collegamento porta \(d.native?.description ?? "il 4K"), ma l'EDID dichiara \(preferred) come risoluzione preferita, quindi macOS non genera 2560 × 1440 HiDPI. Si può ottenere solo con un display virtuale (API privata).")
+            if !d.isBuiltin && !d.isVirtual {
+                var reason = "macOS non elenca 2560 × 1440 → 5120 × 2880 per questo display."
+                if let preferred = d.edidPreferred {
+                    reason = "Il collegamento porta \(d.native?.description ?? "il 4K"), ma l'EDID dichiara \(preferred) come risoluzione preferita, quindi macOS non genera 2560 × 1440 HiDPI."
+                } else if let n = d.native, n.width < 3840 {
+                    reason = "Su un pannello \(n) macOS non la offre."
+                }
+                guard virtualDisplayAPIPresent else {
+                    return PresetEvaluation(preset: preset, status: .needsVirtualDisplay, mode: nil,
+                                            note: reason + " L'API privata CGVirtualDisplay non è disponibile su questo macOS.")
+                }
+                var evaluation = PresetEvaluation(
+                    preset: preset, status: .virtualDisplay, mode: nil,
+                    note: reason + " Sperimentale: DisplayLab crea un display virtuale 5120 × 2880 HiDPI (API privata) e lo duplica sulla TV. Resta attivo solo finché DisplayLab è aperta.")
+                evaluation.plannedPipeline = RenderPipeline(logical: target5KLogical, framebuffer: target5KFramebuffer,
+                                                            physical: d.native, isHiDPI: true)
+                return evaluation
             }
             return PresetEvaluation(preset: preset, status: .notOffered, mode: nil,
                                     note: "macOS non elenca 2560 × 1440 → 5120 × 2880 per questo display.")

@@ -100,7 +100,13 @@ struct DisplayInfo: Identifiable {
     let edrPotential: Double
     let colorSpaceName: String
 
-    var kindLabel: String { isBuiltin ? "Integrato" : "Esterno" }
+    /// Identity used for the virtual display DisplayLab creates (Fase 4b).
+    static let virtualVendorID: UInt32 = 0xD15B
+    static let virtualProductID: UInt32 = 0x5120
+
+    var isVirtual: Bool { vendorID == Self.virtualVendorID && modelID == Self.virtualProductID }
+
+    var kindLabel: String { isVirtual ? "Virtuale (DisplayLab)" : (isBuiltin ? "Integrato" : "Esterno") }
 
     var mirrorDescription: String {
         if mirrorsDisplay != 0 { return "duplica il display \(mirrorsDisplay)" }
@@ -135,10 +141,14 @@ struct RenderPipeline {
     let isHiDPI: Bool
 
     init(mode: DisplayModeInfo, native: PixelSize?) {
-        logical = mode.logical
-        framebuffer = mode.framebuffer
-        physical = native
-        isHiDPI = mode.isHiDPI
+        self.init(logical: mode.logical, framebuffer: mode.framebuffer, physical: native, isHiDPI: mode.isHiDPI)
+    }
+
+    init(logical: PixelSize, framebuffer: PixelSize, physical: PixelSize?, isHiDPI: Bool) {
+        self.logical = logical
+        self.framebuffer = framebuffer
+        self.physical = physical
+        self.isHiDPI = isHiDPI
     }
 
     var renderScale: Double { Double(framebuffer.width) / Double(max(logical.width, 1)) }

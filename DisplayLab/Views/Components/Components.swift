@@ -26,6 +26,7 @@ extension PresetStatus {
         case .available: return .green
         case .notOffered: return .red
         case .needsVirtualDisplay: return .orange
+        case .virtualDisplay: return .purple
         case .unknown: return .gray
         }
     }

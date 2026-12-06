@@ -72,7 +72,37 @@ private struct PresetCard: View {
                         .help(display.isCurrent(mode) ? "Già in uso" : "Applica per questa sessione, con conferma entro \(ModeSwitcher.confirmSeconds) secondi")
                 }
             }
+            if evaluation.status == .virtualDisplay, let planned = evaluation.plannedPipeline {
+                PipelineDiagram(pipeline: planned)
+                VirtualDisplayControls(display: display)
+            }
         }
         .card()
+    }
+}
+
+/// Start / stop controls for the experimental Retina 5K Simulation (virtual display, private API).
+struct VirtualDisplayControls: View {
+    @EnvironmentObject var switcher: ModeSwitcher
+    let display: DisplayInfo
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TagBadge(text: "Sperimentale · API privata", color: .purple)
+            if switcher.virtualDisplayActive && switcher.pendingChange == nil && !switcher.preparingVirtualDisplay {
+                TagBadge(text: "Attiva ora", color: .blue)
+            }
+            Spacer()
+            if switcher.preparingVirtualDisplay {
+                ProgressView().controlSize(.small)
+                Text("Preparazione…").font(.caption).foregroundStyle(.secondary)
+            } else if switcher.virtualDisplayActive {
+                Button("Disattiva") { switcher.restoreOriginal(reason: "Retina 5K Simulation disattivata: configurazione originale ripristinata.") }
+            } else {
+                Button("Avvia 5K Simulation") { switcher.startVirtual5K(on: display) }
+                    .disabled(!switcher.canApply)
+                    .help("Crea un display virtuale 5120 × 2880 HiDPI e lo duplica sulla TV, con conferma entro \(ModeSwitcher.confirmSeconds) secondi")
+            }
+        }
     }
 }

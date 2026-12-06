@@ -10,7 +10,7 @@ final class DisplayService: ObservableObject {
 
     let system = SystemInfo.current()
     /// Whether the private CGVirtualDisplay class exists on this macOS. Only checked, never used here.
-    let virtualDisplayAPIPresent = NSClassFromString("CGVirtualDisplay") != nil
+    let virtualDisplayAPIPresent = DLVirtualDisplay.isSupported
 
     private var screenObserver: NSObjectProtocol?
 
@@ -39,13 +39,13 @@ final class DisplayService: ObservableObject {
         displays.first { $0.id == selectedDisplayID } ?? displays.first
     }
 
-    var externalDisplays: [DisplayInfo] { displays.filter { !$0.isBuiltin } }
+    var externalDisplays: [DisplayInfo] { displays.filter { !$0.isBuiltin && !$0.isVirtual } }
     var primaryExternal: DisplayInfo? { externalDisplays.first }
 
     func refresh() {
         displays = DisplayInspector.onlineDisplays()
         if selectedDisplayID == nil || !displays.contains(where: { $0.id == selectedDisplayID }) {
-            selectedDisplayID = (displays.first { !$0.isBuiltin } ?? displays.first)?.id
+            selectedDisplayID = (displays.first { !$0.isBuiltin && !$0.isVirtual } ?? displays.first)?.id
         }
         lastRefresh = Date()
     }

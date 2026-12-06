@@ -88,7 +88,11 @@ struct DashboardView: View {
                         .foregroundStyle(.orange)
                 }
             }
-            Text("Questa è solo una lettura delle modalità dichiarate da macOS: nessuna impostazione è stata modificata.")
+            if evaluation.status == .virtualDisplay, let planned = evaluation.plannedPipeline {
+                PipelineDiagram(pipeline: planned)
+                VirtualDisplayControls(display: tv)
+            }
+            Text("Il riquadro si basa sulle modalità dichiarate da macOS. Le modifiche si applicano solo con i pulsanti, sempre con conferma e ripristino automatico.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

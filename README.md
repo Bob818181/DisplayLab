@@ -14,7 +14,7 @@ App nativa macOS (Swift + SwiftUI) per analizzare e gestire display esterni, con
 | 2 | Progetto Xcode, interfaccia SwiftUI con sidebar, icona | ✅ |
 | 3 | Display Manager (sola lettura) e verifica delle modalità del Retina Lab | ✅ |
 | 4 | Cambio di modalità sicuro (conferma, timeout, ripristino) per le modalità offerte da macOS | ✅ |
-| 4b | 5K Simulation tramite display virtuale (API privata) | ⏳ |
+| 4b | 5K Simulation tramite display virtuale (API privata `CGVirtualDisplay`, caricata a runtime) | ✅ da verificare sul Mac |
 | 5 | Text Quality Lab, Display Test, Motion Test | ⏳ |
 | 6 | Test reali sulla TV | ⏳ |
 | 7 | Correzioni e ottimizzazione | ⏳ |
@@ -45,4 +45,4 @@ Il progetto Xcode già generato è incluso anche nella release (`DisplayLab-Xcod
 ## API usate
 
 Solo API pubbliche in questa versione: CoreGraphics (`CGGetOnlineDisplayList`, `CGDisplayCopyAllDisplayModes` con `kCGDisplayShowDuplicateLowResolutionModes`, `CGDisplayRegisterReconfigurationCallback`…), AppKit (`NSScreen`), `sysctl`.
-L'esistenza della classe privata `CGVirtualDisplay` viene solo verificata, non usata.
+API privata usata solo dalla Retina 5K Simulation: `CGVirtualDisplay` (CoreGraphics), caricata con `NSClassFromString` in `DisplayLab/Private/VirtualDisplayBridge.m`. Se un aggiornamento di macOS la rimuove, l'app si apre comunque e la funzione risulta non disponibile.
