@@ -13,14 +13,15 @@ App nativa macOS (Swift + SwiftUI) per analizzare e gestire display esterni, con
 | 1 | Analisi di fattibilità ([docs/FASE1-Fattibilita.md](docs/FASE1-Fattibilita.md)) | ✅ |
 | 2 | Progetto Xcode, interfaccia SwiftUI con sidebar, icona | ✅ |
 | 3 | Display Manager (sola lettura) e verifica delle modalità del Retina Lab | ✅ |
-| 4 | Cambio di modalità sicuro (conferma, timeout, ripristino) | ⏳ |
+| 4 | Cambio di modalità sicuro (conferma, timeout, ripristino) per le modalità offerte da macOS | ✅ |
+| 4b | 5K Simulation tramite display virtuale (API privata) | ⏳ |
 | 5 | Text Quality Lab, Display Test, Motion Test | ⏳ |
 | 6 | Test reali sulla TV | ⏳ |
 | 7 | Correzioni e ottimizzazione | ⏳ |
 
 Le sezioni non ancora implementate sono indicate come tali nell'app: nessun risultato è simulato.
 
-**La versione attuale non modifica alcuna impostazione di sistema.**
+**Sicurezza del cambio di modalità:** solo modalità elencate da macOS; modifica valida solo per la sessione (`kCGConfigureForSession`, annullata al logout); conferma entro 15 s, altrimenti ripristino automatico con `CGRestorePermanentDisplayConfiguration`; ripristino all'avvio dopo un crash; ripristino all'uscita (attivo di default); pulsante "Ripristina originale" e scorciatoia ⌥⌘0.
 
 ## Scaricare l'app
 

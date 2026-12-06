@@ -86,6 +86,10 @@ final class DisplayService: ObservableObject {
             lines.append("Vendor \(String(format: "0x%04X", d.vendorID)) · Modello \(String(format: "0x%04X", d.modelID)) · Seriale \(d.serialNumber)")
             lines.append("Dimensioni fisiche: \(Int(d.physicalSizeMM.width))×\(Int(d.physicalSizeMM.height)) mm")
             lines.append("Nativa: \(d.native?.description ?? "?") (\(d.nativeSource.rawValue))")
+            if let preferred = d.edidPreferred {
+                lines.append("Risoluzione preferita dall'EDID: \(preferred)")
+            }
+            lines.append("Mirroring: \(d.mirrorDescription)")
             lines.append("Backing scale: \(d.backingScale) · Max FPS: \(d.maxFramesPerSecond) · EDR: \(d.edrPotential) · Colore: \(d.colorSpaceName)")
             if let c = d.current {
                 lines.append("ATTUALE: logica \(c.logical) → framebuffer \(c.framebuffer) · \(c.refreshLabel)")
@@ -105,6 +109,7 @@ final class DisplayService: ObservableObject {
                 if m.isHiDPI { tags.append("HiDPI") }
                 if !m.isUsableForDesktopGUI { tags.append("non-GUI") }
                 if d.isCurrent(m) { tags.append("ATTUALE") }
+                if !m.isListedBySystem { tags.append("fuori-elenco") }
                 lines.append("  \(m.logical) pt → \(m.framebuffer) px · \(m.scaleLabel) · \(m.refreshLabel) · \(tags.joined(separator: " "))")
             }
         }

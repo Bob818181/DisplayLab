@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DisplayManagerView: View {
     @EnvironmentObject var service: DisplayService
+    @EnvironmentObject var switcher: ModeSwitcher
     @State private var onlyHiDPI = false
     @State private var showNonGUI = false
 
@@ -62,11 +63,14 @@ struct DisplayManagerView: View {
             SectionHeader(title: "Rendering")
             InfoRow(label: "Risoluzione nativa", value: d.native?.description ?? "?")
             InfoRow(label: "Origine del dato", value: d.nativeSource.rawValue)
+            if let preferred = d.edidPreferred {
+                InfoRow(label: "Preferita dall'EDID", value: preferred.description)
+            }
             InfoRow(label: "Backing scale (AppKit)", value: String(format: "%.1f×", d.backingScale))
             InfoRow(label: "Frequenza max", value: d.maxFramesPerSecond > 0 ? "\(d.maxFramesPerSecond) Hz" : "n/d")
             InfoRow(label: "Spazio colore", value: d.colorSpaceName)
             InfoRow(label: "EDR (HDR) potenziale", value: String(format: "%.1f×", d.edrPotential))
-            InfoRow(label: "Mirroring", value: mirrorText(d))
+            InfoRow(label: "Mirroring", value: d.mirrorDescription)
             InfoRow(label: "Rotazione", value: String(format: "%.0f°", d.rotation))
         }
         .card()
@@ -110,8 +114,17 @@ struct DisplayManagerView: View {
                         if m.isDefaultFlag { TagBadge(text: "PREDEFINITA", color: .teal) }
                         if m.isHiDPI { TagBadge(text: "HiDPI", color: .purple) }
                         if !m.isUsableForDesktopGUI { TagBadge(text: "non-GUI", color: .gray) }
+                        if !m.isListedBySystem { TagBadge(text: "fuori elenco", color: .orange) }
                     }
                 }
+                TableColumn("") { m in
+                    if m.isUsableForDesktopGUI && m.isListedBySystem && !d.isCurrent(m) {
+                        Button("Applica") { switcher.apply(m, to: d) }
+                            .controlSize(.small)
+                            .disabled(!switcher.canApply)
+                    }
+                }
+                .width(70)
             }
         }
     }
@@ -123,8 +136,4 @@ struct DisplayManagerView: View {
         return "\(w) × \(h) mm\(inches)"
     }
 
-    private func mirrorText(_ d: DisplayInfo) -> String {
-        if d.mirrorsDisplay != 0 { return "rispecchia il display \(d.mirrorsDisplay)" }
-        return d.isInMirrorSet ? "fa parte di un gruppo di mirroring" : "no"
-    }
 }

@@ -28,6 +28,8 @@ struct DisplayModeInfo: Identifiable, Hashable {
     let ioModeID: Int32
     let ioFlags: UInt32
     let isUsableForDesktopGUI: Bool
+    /// False for the current mode when CGDisplayCopyAllDisplayModes does not list it.
+    var isListedBySystem = true
 
     init(mode: CGDisplayMode) {
         logical = PixelSize(width: mode.width, height: mode.height)
@@ -68,6 +70,7 @@ struct DisplayModeInfo: Identifiable, Hashable {
 
 enum NativeSource: String {
     case flag = "flag nativo IOKit"
+    case largestTiming = "modalità 1× più grande (il flag EDID indica un'altra risoluzione)"
     case largestUnscaled = "stima: modalità 1× più grande"
     case unknown = "non determinabile"
 }
@@ -89,12 +92,20 @@ struct DisplayInfo: Identifiable {
     let modes: [DisplayModeInfo]
     let native: PixelSize?
     let nativeSource: NativeSource
+    /// Resolution flagged as native by the EDID, when it differs from the detected panel
+    /// (e.g. an AV receiver that declares 1080p as preferred while passing 4K).
+    let edidPreferred: PixelSize?
     let backingScale: Double
     let maxFramesPerSecond: Int
     let edrPotential: Double
     let colorSpaceName: String
 
     var kindLabel: String { isBuiltin ? "Integrato" : "Esterno" }
+
+    var mirrorDescription: String {
+        if mirrorsDisplay != 0 { return "duplica il display \(mirrorsDisplay)" }
+        return isInMirrorSet ? "sorgente di un mirroring" : "no"
+    }
 
     var diagonalInches: Double? {
         let w = Double(physicalSizeMM.width), h = Double(physicalSizeMM.height)

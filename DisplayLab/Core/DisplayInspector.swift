@@ -40,23 +40,51 @@ enum DisplayInspector {
         return result
     }
 
-    static func nativeResolution(from modes: [DisplayModeInfo]) -> (PixelSize?, NativeSource) {
+    /// The panel resolution. Built-in displays: the IOKit native flag.
+    /// External displays: the largest 1× timing (current mode included) when it is larger than
+    /// the flagged one, because AV receivers often flag 1080p while carrying 4K.
+    static func nativeResolution(from modes: [DisplayModeInfo], current: DisplayModeInfo?,
+                                 isBuiltin: Bool, mirrorsAnother: Bool) -> (PixelSize?, NativeSource, PixelSize?) {
         let byArea: (DisplayModeInfo, DisplayModeInfo) -> Bool = { $0.framebuffer.area < $1.framebuffer.area }
-        if let flagged = modes.filter({ $0.isNativeFlag }).max(by: byArea) {
-            return (flagged.framebuffer, .flag)
+        let flagged = modes.filter { $0.isNativeFlag }.max(by: byArea)?.framebuffer
+        var unscaled = modes.filter { abs($0.scale - 1) < 0.01 }
+        if let current, !mirrorsAnother, abs(current.scale - 1) < 0.01 {
+            unscaled.append(current)
         }
-        if let largest = modes.filter({ abs($0.scale - 1) < 0.01 }).max(by: byArea) {
-            return (largest.framebuffer, .largestUnscaled)
+        let largest = unscaled.max(by: byArea)?.framebuffer
+
+        if let flagged {
+            if !isBuiltin, let largest, largest.area > flagged.area {
+                return (largest, .largestTiming, flagged)
+            }
+            return (flagged, .flag, nil)
         }
-        return (nil, .unknown)
+        if let largest { return (largest, .largestUnscaled, nil) }
+        return (nil, .unknown, nil)
+    }
+
+    /// The live CGDisplayMode matching a mode shown in the UI, only if the system lists it as usable.
+    static func systemMode(matching mode: DisplayModeInfo, display id: CGDirectDisplayID) -> CGDisplayMode? {
+        let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+        guard let raw = CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode] else { return nil }
+        return raw.first { candidate in
+            candidate.isUsableForDesktopGUI() && DisplayModeInfo(mode: candidate).dedupeKey == mode.dedupeKey
+        }
     }
 
     static func inspect(_ id: CGDirectDisplayID, screens: [NSScreen]) -> DisplayInfo {
         let nsScreen = Self.screen(for: id, in: screens)
         let builtin = CGDisplayIsBuiltin(id) != 0
-        let allModes = Self.modes(for: id)
+        var allModes = Self.modes(for: id)
         let currentMode = CGDisplayCopyDisplayMode(id).map(DisplayModeInfo.init(mode:))
-        let (native, source) = Self.nativeResolution(from: allModes)
+        let mirrorsAnother = CGDisplayMirrorsDisplay(id) != 0
+        let (native, source, edidPreferred) = Self.nativeResolution(from: allModes, current: currentMode,
+                                                                    isBuiltin: builtin, mirrorsAnother: mirrorsAnother)
+        if var current = currentMode, !mirrorsAnother,
+           !allModes.contains(where: { $0.dedupeKey == current.dedupeKey }) {
+            current.isListedBySystem = false
+            allModes.insert(current, at: 0)
+        }
 
         return DisplayInfo(
             id: id,
@@ -75,6 +103,7 @@ enum DisplayInspector {
             modes: allModes,
             native: native,
             nativeSource: source,
+            edidPreferred: edidPreferred,
             backingScale: Double(nsScreen?.backingScaleFactor ?? 1),
             maxFramesPerSecond: nsScreen?.maximumFramesPerSecond ?? 0,
             edrPotential: Double(nsScreen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1),

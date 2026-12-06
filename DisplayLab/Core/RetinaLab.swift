@@ -139,6 +139,10 @@ enum RetinaLab {
                 return PresetEvaluation(preset: preset, status: .needsVirtualDisplay, mode: nil,
                                         note: "Su un pannello \(n) macOS non la offre: servirebbe un display virtuale (API privata).")
             }
+            if let preferred = d.edidPreferred {
+                return PresetEvaluation(preset: preset, status: .needsVirtualDisplay, mode: nil,
+                                        note: "Il collegamento porta \(d.native?.description ?? "il 4K"), ma l'EDID dichiara \(preferred) come risoluzione preferita, quindi macOS non genera 2560 × 1440 HiDPI. Si può ottenere solo con un display virtuale (API privata).")
+            }
             return PresetEvaluation(preset: preset, status: .notOffered, mode: nil,
                                     note: "macOS non elenca 2560 × 1440 → 5120 × 2880 per questo display.")
 

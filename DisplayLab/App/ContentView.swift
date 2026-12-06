@@ -35,6 +35,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
 struct ContentView: View {
     @EnvironmentObject var service: DisplayService
+    @EnvironmentObject var switcher: ModeSwitcher
     @State private var selection: SidebarItem? = .dashboard
     @State private var reportCopied = false
 
@@ -56,9 +57,22 @@ struct ContentView: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
-            detail
+            VStack(spacing: 0) {
+                if let notice = switcher.notice {
+                    NoticeBar(text: notice) { switcher.notice = nil }
+                }
+                detail
+            }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            switcher.restoreOriginal()
+                        } label: {
+                            Label("Ripristina originale", systemImage: "arrow.uturn.backward.circle")
+                        }
+                        .disabled(!switcher.sessionModified)
+                        .help("Restore Original Settings: torna alla configurazione salvata in Impostazioni di Sistema (⌥⌘0)")
+
                         Button {
                             service.copyReportToPasteboard()
                             reportCopied = true
@@ -77,6 +91,11 @@ struct ContentView: View {
                         .help("Rileggi i display (⌘R)")
                     }
                 }
+        }
+        .sheet(item: $switcher.pendingChange) { change in
+            ConfirmChangeSheet(change: change)
+                .environmentObject(switcher)
+                .interactiveDismissDisabled()
         }
     }
 
@@ -116,5 +135,59 @@ struct ContentView: View {
                 "Ghosting e motion blur",
             ])
         }
+    }
+}
+
+struct NoticeBar: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "info.circle.fill").foregroundStyle(.blue)
+            Text(text).font(.callout)
+            Spacer()
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.blue.opacity(0.1))
+    }
+}
+
+struct ConfirmChangeSheet: View {
+    @EnvironmentObject var switcher: ModeSwitcher
+    let change: PendingChange
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "display")
+                .font(.system(size: 40))
+                .foregroundStyle(.tint)
+            Text("Mantenere questa modalità?").font(.title2.weight(.semibold))
+            Text("\(change.displayName): logica \(change.mode.logical.description) → framebuffer \(change.mode.framebuffer.description) · \(change.mode.refreshLabel)")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            Text("\(change.secondsLeft)")
+                .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+            ProgressView(value: Double(change.secondsLeft), total: Double(ModeSwitcher.confirmSeconds))
+                .frame(width: 260)
+            Text("Se non confermi, la configurazione originale torna da sola.\nInvio o Esc = ripristina subito.")
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button("Mantieni") { switcher.confirmPending() }
+                Button("Ripristina ora") { switcher.restoreOriginal() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.large)
+        }
+        .padding(28)
+        .frame(width: 420)
+        .onExitCommand { switcher.restoreOriginal() }
     }
 }

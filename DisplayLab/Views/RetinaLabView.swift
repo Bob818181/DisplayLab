@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RetinaLabView: View {
     @EnvironmentObject var service: DisplayService
+    @EnvironmentObject var switcher: ModeSwitcher
 
     var body: some View {
         ScrollView {
@@ -28,15 +29,18 @@ struct RetinaLabView: View {
                   systemImage: "cpu")
             Label("**Pannello fisico**: i pixel reali della TV. Se il framebuffer è diverso, l'immagine viene ridimensionata.",
                   systemImage: "tv")
-            Text("Il cambio di modalità (con conferma, timeout e ripristino automatico) arriva nella Fase 4. Per ora questa pagina verifica soltanto cosa macOS offre davvero.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Divider()
+            Label("Sicurezza: si possono applicare solo modalità elencate da macOS. Ogni cambio vale solo per questa sessione e va confermato entro \(ModeSwitcher.confirmSeconds) secondi, altrimenti torna la configurazione originale. Il logout la ripristina sempre.",
+                  systemImage: "lock.shield")
+                .font(.callout)
+            Toggle("Ripristina la configurazione originale quando chiudo DisplayLab", isOn: $switcher.restoreOnQuit)
         }
         .card()
     }
 }
 
 private struct PresetCard: View {
+    @EnvironmentObject var switcher: ModeSwitcher
     let evaluation: PresetEvaluation
     let display: DisplayInfo
 
@@ -63,9 +67,9 @@ private struct PresetCard: View {
                         TagBadge(text: "In uso ora", color: .blue)
                     }
                     Spacer()
-                    Button("Applica") {}
-                        .disabled(true)
-                        .help("Disponibile nella Fase 4, con conferma e ripristino automatico")
+                    Button("Applica") { switcher.apply(mode, to: display) }
+                        .disabled(!switcher.canApply || display.isCurrent(mode) || !mode.isListedBySystem)
+                        .help(display.isCurrent(mode) ? "Già in uso" : "Applica per questa sessione, con conferma entro \(ModeSwitcher.confirmSeconds) secondi")
                 }
             }
         }
