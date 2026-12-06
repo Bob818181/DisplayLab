@@ -1,0 +1,60 @@
+name: Build DisplayLab
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (Release, arm64, ad-hoc signed)
+        run: |
+          set -o pipefail
+          xcodebuild -project DisplayLab.xcodeproj -scheme DisplayLab \
+            -configuration Release -derivedDataPath build \
+            -destination 'platform=macOS,arch=arm64' \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO \
+            build | tee build.log | grep -E "error:|warning:|BUILD" || true
+          test -d build/Build/Products/Release/DisplayLab.app
+
+      - name: Package
+        run: |
+          codesign --verify --verbose build/Build/Products/Release/DisplayLab.app || true
+          ditto -c -k --keepParent build/Build/Products/Release/DisplayLab.app DisplayLab.zip
+          zip -qr DisplayLab-Xcode-project.zip . -x '.git/*' 'build/*' 'DisplayLab.zip' 'build.log'
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DisplayLab-app
+          path: DisplayLab.zip
+
+      - name: Publish "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest DisplayLab.zip DisplayLab-Xcode-project.zip \
+            --prerelease --target "${{ github.sha }}" \
+            --title "DisplayLab – build più recente" \
+            --notes "Build automatica del commit ${{ github.sha }}. Scarica DisplayLab.zip, estrai e apri DisplayLab.app (la prima volta: Impostazioni di Sistema → Privacy e sicurezza → Apri comunque)."

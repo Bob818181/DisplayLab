@@ -1,0 +1,7 @@
+build/
+DerivedData/
+*.xcodeproj/
+*.xcuserstate
+.DS_Store
+DisplayLab.zip
+DisplayLab-Xcode-project.zip
